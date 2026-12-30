@@ -79,7 +79,7 @@ jobs:
               if not base.exists():
                   continue
               for f in base.rglob('*'):
-                  if f.suffix not in ('.h', '.m', '.mm', '.c'):
+                  if f.suffix not in ('.m', '.mm', '.c'):
                       continue
                   try:
                       lines = f.read_text(errors='ignore').splitlines(keepends=True)
@@ -89,6 +89,9 @@ jobs:
                   for line in lines:
                       nl = '\n' if line.endswith('\n') else ''
                       core = line.rstrip('\n')
+                      if core.lstrip().startswith(('return', 'if', 'for', 'while', 'switch', 'sizeof')) or '=' in core:
+                          out.append(line)
+                          continue
                       new = pat.sub(r'\1(void)\2', core)
                       if new != core:
                           changed += 1
