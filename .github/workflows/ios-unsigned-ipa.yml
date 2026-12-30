@@ -15,9 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26-intel, macos-15, macos-26]
+        runner: [macos-26-intel, macos-15]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -61,19 +61,24 @@ jobs:
           find ios node_modules -name project.pbxproj -type f -print0 | \
             xargs -0 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 12.0;/g'
           perl -pi -e 's/<string>armv7<\/string>/<string>arm64<\/string>/g' ios/Listen1/Info.plist
+          # React Native 0.59 configures glog for armv7, which modern SDKs cannot compile.
+          find node_modules/react-native/scripts -name '*.sh' -type f -print0 | \
+            xargs -0 perl -pi -e 's/armv7/arm64/g'
+          grep -R "armv7" -n node_modules/react-native/scripts || true
           grep -R "IPHONEOS_DEPLOYMENT_TARGET" -n ios/Listen1.xcodeproj/project.pbxproj
 
       - name: Build unsigned app
         run: |
           set -o pipefail
           mkdir -p build
-          xcodebuild \
+          CI=true NSUnbufferedIO=YES xcodebuild \
             -project ios/Listen1.xcodeproj \
             -scheme Listen1 \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
+            -parallelizeTargets \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
             IPHONEOS_DEPLOYMENT_TARGET=12.0 \
@@ -82,6 +87,10 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
             DEVELOPMENT_TEAM='' \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            GCC_OPTIMIZATION_LEVEL=0 \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            ENABLE_BITCODE=NO \
             build 2>&1 | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
