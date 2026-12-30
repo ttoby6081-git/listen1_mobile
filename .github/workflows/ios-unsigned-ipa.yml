@@ -1,0 +1,102 @@
+name: Build Listen1 unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios-cloud-build
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select oldest available Xcode
+        run: |
+          ls /Applications | grep '^Xcode' || true
+          if [ -d /Applications/Xcode_16.0.app ]; then
+            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
+          fi
+          xcodebuild -version
+          uname -m
+
+      - name: Set up Node.js 12
+        uses: actions/setup-node@v4
+        with:
+          node-version: '12'
+
+      - name: Install JavaScript dependencies
+        run: |
+          node --version
+          npm --version
+          npm install --global yarn@1.22.22
+          yarn --version
+          yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Patch legacy iOS settings
+        run: |
+          find ios node_modules -name project.pbxproj -type f -print0 | \
+            xargs -0 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 12.0;/g'
+          perl -pi -e 's/<string>armv7<\/string>/<string>arm64<\/string>/g' ios/Listen1/Info.plist
+          grep -R "IPHONEOS_DEPLOYMENT_TARGET" -n ios/Listen1.xcodeproj/project.pbxproj
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -project ios/Listen1.xcodeproj \
+            -scheme Listen1 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            PRODUCT_BUNDLE_IDENTIFIER=com.ttoby6081.listen1 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            DEVELOPMENT_TEAM='' \
+            build 2>&1 | tee build/xcodebuild.log
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/Listen1.app"
+          test -d "$APP_PATH"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist" || true
+          file "$APP_PATH/Listen1"
+          rm -rf build/Payload build/Listen1-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build && zip -qry Listen1-unsigned.ipa Payload
+          shasum -a 256 Listen1-unsigned.ipa | tee Listen1-unsigned.ipa.sha256
+          ls -lh Listen1-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Listen1-unsigned-ipa
+          path: |
+            build/Listen1-unsigned.ipa
+            build/Listen1-unsigned.ipa.sha256
+            build/xcodebuild.log
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Listen1-build-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 14
