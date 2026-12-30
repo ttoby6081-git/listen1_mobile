@@ -69,6 +69,33 @@ jobs:
           # Xcode 26 rejects empty parameter lists in C definitions.
           find node_modules/react-native/Libraries/NativeAnimation -type f \( -name '*.h' -o -name '*.m' -o -name '*.mm' \) -print0 | \
             xargs -0 perl -pi -e 's/CGFloat RCTAnimationDragCoefficient\(\)/CGFloat RCTAnimationDragCoefficient(void)/g'
+          # Modern clang rejects empty parameter lists; rewrite definitions/declarations to (void).
+          python3 - <<'PY'
+          import pathlib, re
+          pat = re.compile(r'^(\s*(?:static\s+|inline\s+|extern\s+|__inline\s+)*[A-Za-z_][\w\s\*]*?\b[A-Za-z_]\w*)\(\)(\s*(?:\{|;.*)?)$')
+          changed = 0
+          for root in ['node_modules/react-native', 'node_modules/react-native-gesture-handler', 'node_modules/react-native-screens', 'node_modules/react-native-video', 'node_modules/react-native-music-control']:
+              base = pathlib.Path(root)
+              if not base.exists():
+                  continue
+              for f in base.rglob('*'):
+                  if f.suffix not in ('.h', '.m', '.mm', '.c'):
+                      continue
+                  try:
+                      lines = f.read_text(errors='ignore').splitlines(keepends=True)
+                  except Exception:
+                      continue
+                  out = []
+                  for line in lines:
+                      nl = '\n' if line.endswith('\n') else ''
+                      core = line.rstrip('\n')
+                      new = pat.sub(r'\1(void)\2', core)
+                      if new != core:
+                          changed += 1
+                      out.append(new + nl)
+                  f.write_text(''.join(out))
+          print(f'Rewrote {changed} empty-parameter definitions/declarations')
+          PY
 
       - name: Build unsigned app
         run: |
@@ -92,6 +119,7 @@ jobs:
             GCC_OPTIMIZATION_LEVEL=0 \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             ENABLE_BITCODE=NO \
+            GCC_WARN_STRICT_PROTOTYPES=NO \
             build 2>&1 | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
