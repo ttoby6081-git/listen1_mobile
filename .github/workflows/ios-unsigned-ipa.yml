@@ -11,7 +11,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    name: build (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -22,6 +27,8 @@ jobs:
           ls /Applications | grep '^Xcode' || true
           if [ -d /Applications/Xcode_16.0.app ]; then
             sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
+          elif [ -d /Applications/Xcode_26.0.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer
           fi
           xcodebuild -version
           uname -m
@@ -84,7 +91,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Listen1-unsigned-ipa
+          name: Listen1-unsigned-ipa-${{ matrix.runner }}
           path: |
             build/Listen1-unsigned.ipa
             build/Listen1-unsigned.ipa.sha256
@@ -96,7 +103,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Listen1-build-log
+          name: Listen1-build-log-${{ matrix.runner }}
           path: build/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 14
