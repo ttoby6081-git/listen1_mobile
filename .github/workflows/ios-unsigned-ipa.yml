@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -26,18 +26,18 @@ jobs:
           xcodebuild -version
           uname -m
 
-      - name: Set up Node.js 12
-        uses: actions/setup-node@v4
-        with:
-          node-version: '12'
-
       - name: Install JavaScript dependencies
         run: |
-          node --version
-          npm --version
-          npm install --global yarn@1.22.22
-          yarn --version
-          yarn install --frozen-lockfile --ignore-scripts
+          curl -fsSL https://nodejs.org/dist/v12.22.12/node-v12.22.12-darwin-x64.tar.gz -o "$RUNNER_TEMP/node12.tar.gz"
+          mkdir -p "$RUNNER_TEMP/node12"
+          tar -xzf "$RUNNER_TEMP/node12.tar.gz" -C "$RUNNER_TEMP/node12" --strip-components=1
+          echo "$RUNNER_TEMP/node12/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/node12/bin:$PATH"
+          arch -x86_64 node --version
+          arch -x86_64 npm --version
+          arch -x86_64 npm install --global yarn@1.22.22
+          arch -x86_64 yarn --version
+          arch -x86_64 yarn install --frozen-lockfile --ignore-scripts
 
       - name: Patch legacy iOS settings
         run: |
