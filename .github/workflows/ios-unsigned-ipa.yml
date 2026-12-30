@@ -44,6 +44,16 @@ jobs:
           arch -x86_64 npm --version
           arch -x86_64 npm install --global yarn@1.22.22
           arch -x86_64 yarn --version
+          python3 - <<'PY'
+          import os, re
+          s = open('yarn.lock').read()
+          pat = re.compile(r'("resolved" ")https://registry\.npm\.taobao\.org/(.+?)/download/([^"?]+)(?:\?[^"]*)?(")')
+          def repl(m):
+              return f'{m.group(1)}https://registry.npmjs.org/{m.group(2)}/-/{os.path.basename(m.group(3))}{m.group(4)}'
+          out, n = pat.subn(repl, s)
+          open('yarn.lock', 'w').write(out)
+          print(f'Rewrote {n} tarball URLs to registry.npmjs.org')
+          PY
           arch -x86_64 yarn install --frozen-lockfile --ignore-scripts
 
       - name: Patch legacy iOS settings
