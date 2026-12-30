@@ -66,6 +66,9 @@ jobs:
           find node_modules/react-native/React -type f \( -name '*.h' -o -name '*.m' -o -name '*.mm' \) -print0 | \
             xargs -0 perl -pi -e 's/NSArray<id<RCTBridgeModule>>/NSArray/g'
           grep -R "IPHONEOS_DEPLOYMENT_TARGET" -n ios/Listen1.xcodeproj/project.pbxproj
+          # Xcode 26 rejects empty parameter lists in C definitions.
+          find node_modules/react-native/Libraries/NativeAnimation -type f \( -name '*.h' -o -name '*.m' -o -name '*.mm' \) -print0 | \
+            xargs -0 perl -pi -e 's/CGFloat RCTAnimationDragCoefficient\(\)/CGFloat RCTAnimationDragCoefficient(void)/g'
 
       - name: Build unsigned app
         run: |
