@@ -112,7 +112,7 @@ jobs:
           print('\n'.join(changed) or '(none)')
           PY
           # Xcode 26 rejects comparing UIViewContentMode with a plain NSInteger resizeMode.
-          perl -pi -e 's/(resizeMode\s*)(!=|==)(\s*)UIViewContentModeScaleToFill/$1$2$3(UIViewContentMode)UIViewContentModeScaleToFill/g' \
+          perl -pi -e 's/resizeMode(\s*)(!=|==)(\s*)UIViewContentModeScaleToFill/(UIViewContentMode)resizeMode$1$2$3UIViewContentModeScaleToFill/g' \
             node_modules/react-native/Libraries/Image/RCTImageUtils.m
           grep -n "UIViewContentModeScaleToFill" node_modules/react-native/Libraries/Image/RCTImageUtils.m
           # -[UIApplication openURL:] was removed from modern SDKs; use the options variant.
@@ -151,7 +151,7 @@ jobs:
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             ENABLE_BITCODE=NO \
             GCC_WARN_STRICT_PROTOTYPES=NO \
-            WARNING_CFLAGS='$(inherited) -Wno-error=gnu-folding-constant -Wno-error=deprecated-declarations -Wno-error=deprecated-literal-operator' \
+            WARNING_CFLAGS='$(inherited) -Wno-error=gnu-folding-constant -Wno-error=deprecated-declarations -Wno-error=deprecated-literal-operator -Wno-error=enum-compare' \
             build 2>&1 | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
