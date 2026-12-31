@@ -101,6 +101,9 @@ jobs:
           PY
           # Xcode 26 rejects comparing RCTResizeMode with UIViewContentMode directly.
           perl -pi -e 's/resizeMode != UIViewContentModeScaleToFill/(UIViewContentMode)resizeMode != UIViewContentModeScaleToFill/g; s/resizeMode == UIViewContentModeScaleToFill/(UIViewContentMode)resizeMode == UIViewContentModeScaleToFill/g' node_modules/react-native/Libraries/Image/RCTImageUtils.m
+          # openURL: was removed in modern SDKs; use the options variant.
+          perl -pi -e 's/BOOL opened = \[RCTSharedApplication\(\) openURL:URL\];/BOOL opened = YES; [RCTSharedApplication() openURL:URL options:\@{} completionHandler:nil];/g' node_modules/react-native/Libraries/LinkingIOS/RCTLinkingManager.m
+          grep -n "openURL" node_modules/react-native/Libraries/LinkingIOS/RCTLinkingManager.m
 
       - name: Build unsigned app
         run: |
