@@ -52,12 +52,6 @@ jobs:
           print(f'Rewrote {n} tarball URLs to registry.npmjs.org')
           PY
           arch -x86_64 yarn install --frozen-lockfile --ignore-scripts
-          # Build/download the fsevents native binary Metro needs on macOS.
-          for d in $(find node_modules -type d -name fsevents -prune); do
-            echo "Installing fsevents in $d"
-            (cd "$d" && arch -x86_64 npm run install) || true
-          done
-          find node_modules -path '*fsevents*' -name '*.node' -print
 
       - name: Patch legacy iOS settings
         run: |
@@ -127,6 +121,11 @@ jobs:
           find node_modules/react-native/ReactCommon/yoga -name '*.h' -type f -print0 | \
             xargs -0 perl -pi -e 's/operator""\s+_/operator""_/g'
           grep -rn 'operator""' node_modules/react-native/ReactCommon/yoga/yoga/YGValue.h || true
+          # One-shot bundle needs no real file watching; stub fsevents with a no-op watcher.
+          for d in $(find node_modules -type d -name fsevents -prune); do
+            printf '%s\n' "const {EventEmitter} = require('events');" "function fsevents(path) { const e = new EventEmitter(); e.start = () => e; e.stop = () => e; return e; }" "fsevents.getInfo = () => ({});" "module.exports = fsevents;" > "$d/fsevents.js"
+            echo "Stubbed fsevents in $d"
+          done
 
       - name: Build unsigned app
         run: |
