@@ -73,8 +73,8 @@ jobs:
             xargs -0 perl -pi -e 's/NSArray<id<RCTBridgeModule>>/NSArray/g'
           # Xcode 26 rejects empty parameter lists in C function definitions (strict prototypes).
           perl -pi -e 's/CGFloat RCTAnimationDragCoefficient\(\)/CGFloat RCTAnimationDragCoefficient(void)/g' \
-            node_modules/react-native/React/NativeAnimation/RCTNativeAnimatedNodesManager.m
-          grep -rn "RCTAnimationDragCoefficient" node_modules/react-native/React/NativeAnimation/RCTNativeAnimatedNodesManager.m
+            node_modules/react-native/Libraries/NativeAnimation/RCTNativeAnimatedNodesManager.m
+          grep -rn "RCTAnimationDragCoefficient" node_modules/react-native/Libraries/NativeAnimation/RCTNativeAnimatedNodesManager.m
           # Batch-fix empty parameter lists in RN and library C/ObjC sources.
           python3 - <<'PY'
           import os, re
