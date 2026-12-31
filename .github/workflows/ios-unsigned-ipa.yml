@@ -110,6 +110,8 @@ jobs:
           # Modern clang rejects whitespace in literal operator declarations.
           find node_modules/react-native/ReactCommon/yoga -name '*.h' -type f -print0 | \
             xargs -0 perl -pi -e 's/operator""\s+_/operator""_/g'
+          # fsevents native binary was not built (--ignore-scripts); remove it so Metro falls back.
+          find node_modules -type d -name fsevents -prune -exec rm -rf {} + 2>/dev/null || true
 
       - name: Build unsigned app
         run: |
