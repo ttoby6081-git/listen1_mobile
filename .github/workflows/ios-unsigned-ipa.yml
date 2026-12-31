@@ -162,6 +162,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Print build error summary
+        if: failure()
+        run: |
+          echo '===== ERROR SUMMARY ====='
+          grep -n -E 'error:|BUILD FAILED|The following build commands failed' build/xcodebuild.log | head -n 100 || true
+          echo '===== END ERROR SUMMARY ====='
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
