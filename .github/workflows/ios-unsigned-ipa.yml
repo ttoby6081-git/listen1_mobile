@@ -99,6 +99,8 @@ jobs:
                   f.write_text(''.join(out))
           print(f'Rewrote {changed} empty-parameter definitions/declarations')
           PY
+          # Xcode 26 rejects comparing RCTResizeMode with UIViewContentMode directly.
+          perl -pi -e 's/resizeMode != UIViewContentModeScaleToFill/(UIViewContentMode)resizeMode != UIViewContentModeScaleToFill/g; s/resizeMode == UIViewContentModeScaleToFill/(UIViewContentMode)resizeMode == UIViewContentModeScaleToFill/g' node_modules/react-native/Libraries/Image/RCTImageUtils.m
 
       - name: Build unsigned app
         run: |
