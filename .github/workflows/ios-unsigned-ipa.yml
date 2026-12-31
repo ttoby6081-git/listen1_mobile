@@ -104,6 +104,9 @@ jobs:
           # openURL: was removed in modern SDKs; use the options variant.
           perl -pi -e 's/BOOL opened = \[RCTSharedApplication\(\) openURL:URL\];/BOOL opened = YES; [RCTSharedApplication() openURL:URL options:\@{} completionHandler:nil];/g' node_modules/react-native/Libraries/LinkingIOS/RCTLinkingManager.m
           grep -n "openURL" node_modules/react-native/Libraries/LinkingIOS/RCTLinkingManager.m
+          # currentRadioAccessTechnology was removed; use the service dictionary variant.
+          perl -pi -e 's/netinfo\.currentRadioAccessTechnology/[[netinfo.serviceCurrentRadioAccessTechnology allValues] firstObject]/g' node_modules/react-native/Libraries/Network/RCTNetInfo.m
+          grep -n "RadioAccessTechnology" node_modules/react-native/Libraries/Network/RCTNetInfo.m
 
       - name: Build unsigned app
         run: |
