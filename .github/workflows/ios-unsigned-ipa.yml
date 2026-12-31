@@ -107,6 +107,9 @@ jobs:
           # currentRadioAccessTechnology was removed; use the service dictionary variant.
           perl -pi -e 's/netinfo\.currentRadioAccessTechnology/[[netinfo.serviceCurrentRadioAccessTechnology allValues] firstObject]/g' node_modules/react-native/Libraries/Network/RCTNetInfo.m
           grep -n "RadioAccessTechnology" node_modules/react-native/Libraries/Network/RCTNetInfo.m
+          # Modern clang rejects whitespace in literal operator declarations.
+          find node_modules/react-native/ReactCommon/yoga -name '*.h' -type f -print0 | \
+            xargs -0 perl -pi -e 's/operator""\s+_/operator""_/g'
 
       - name: Build unsigned app
         run: |
