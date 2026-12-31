@@ -64,6 +64,7 @@ jobs:
           find ios node_modules -name project.pbxproj -type f -print0 | \
             xargs -0 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 12.0;/g'
           perl -pi -e 's/<string>armv7<\/string>/<string>arm64<\/string>/g' ios/Listen1/Info.plist
+          grep -R "IPHONEOS_DEPLOYMENT_TARGET" -n ios/Listen1.xcodeproj/project.pbxproj
           # React Native 0.59 configures glog for armv7, which modern SDKs cannot compile.
           find node_modules/react-native/scripts -name '*.sh' -type f -print0 | \
             xargs -0 perl -pi -e 's/armv7/arm64/g'
@@ -72,12 +73,11 @@ jobs:
           find node_modules/react-native/React -type f \( -name '*.h' -o -name '*.m' -o -name '*.mm' \) -print0 | \
             xargs -0 perl -pi -e 's/NSArray<id<RCTBridgeModule>>/NSArray/g'
           # Xcode 26 rejects empty parameter lists in C function definitions (strict prototypes).
-          perl -pi -e 's/CGFloat RCTAnimationDragCoefficient\(\)/CGFloat RCTAnimationDragCoefficient(void)/g' \
-            node_modules/react-native/Libraries/NativeAnimation/RCTNativeAnimatedNodesManager.m
-          grep -rn "RCTAnimationDragCoefficient" node_modules/react-native/Libraries/NativeAnimation/RCTNativeAnimatedNodesManager.m
+          find node_modules/react-native/Libraries/NativeAnimation -name 'RCTNativeAnimatedNodesManager.m' -print0 | \
+            xargs -0 perl -pi -e 's/CGFloat RCTAnimationDragCoefficient\(\)/CGFloat RCTAnimationDragCoefficient(void)/g'
           # Batch-fix empty parameter lists in RN and library C/ObjC sources.
           python3 - <<'PY'
-          import os, re
+          import pathlib, re
           roots = [
             'node_modules/react-native/React',
             'node_modules/react-native/ReactCommon',
@@ -87,23 +87,32 @@ jobs:
             'node_modules/react-native-video/ios',
             'node_modules/react-native-music-control/ios',
           ]
-          pat = re.compile(r'^(?!\s*(return|if|for|while|switch|sizeof)\b)([A-Za-z_][\w \*]*?\b[A-Za-z_]\w*)\(\)(\s*[{;])', re.M)
-          changed = 0
+          # Empty-parameter function definition/declaration at line start, e.g. "static void f() {" or "int g();"
+          pattern = re.compile(r'^(?P<decl>[A-Za-z_][\w\s\*]*?\b[A-Za-z_]\w*)\(\)(?P<tail>\s*[{;])', re.M)
+          skip = re.compile(r'^\s*(return|if|for|while|switch|sizeof)\b')
+          changed = []
           for root in roots:
-            for dirpath, dirs, files in os.walk(root):
-              for fn in files:
-                if fn.endswith(('.m', '.mm', '.c')):
-                  p = os.path.join(dirpath, fn)
-                  s = open(p, errors='ignore').read()
-                  out = pat.sub(lambda m: m.group(1) + '(void)' + m.group(3) if '=' not in m.group(1) else m.group(0), s)
-                  if out != s:
-                    open(p, 'w').write(out)
-                    changed += 1
-                    print('patched', p)
-          print('patched files:', changed)
+            base = pathlib.Path(root)
+            if not base.exists():
+              continue
+            for path in base.rglob('*'):
+              if path.suffix not in ('.m', '.mm', '.c'):
+                continue
+              text = path.read_text(errors='ignore')
+              def fix(m):
+                decl = m.group('decl')
+                if skip.match(decl) or '=' in decl:
+                  return m.group(0)
+                return decl + '(void)' + m.group('tail')
+              new = pattern.sub(fix, text)
+              if new != text:
+                path.write_text(new)
+                changed.append(str(path))
+          print('strict-prototype patched files:')
+          print('\n'.join(changed) or '(none)')
           PY
           # Xcode 26 rejects comparing UIViewContentMode with a plain NSInteger resizeMode.
-          perl -pi -e 's/resizeMode(!=|==) UIViewContentModeScaleToFill/resizeMode $1 (UIViewContentMode)UIViewContentModeScaleToFill/g' \
+          perl -pi -e 's/(resizeMode\s*)(!=|==)(\s*)UIViewContentModeScaleToFill/$1$2$3(UIViewContentMode)UIViewContentModeScaleToFill/g' \
             node_modules/react-native/Libraries/Image/RCTImageUtils.m
           grep -n "UIViewContentModeScaleToFill" node_modules/react-native/Libraries/Image/RCTImageUtils.m
           # -[UIApplication openURL:] was removed from modern SDKs; use the options variant.
@@ -116,7 +125,7 @@ jobs:
           grep -n "RadioAccessTechnology" node_modules/react-native/Libraries/Network/RCTNetInfo.m
           # Modern clang rejects a space between operator"" and the literal suffix in Yoga.
           find node_modules/react-native/ReactCommon/yoga -name '*.h' -type f -print0 | \
-            xargs -0 perl -pi -e 's/operator"" _/operator""_/g'
+            xargs -0 perl -pi -e 's/operator""\s+_/operator""_/g'
           grep -rn 'operator""' node_modules/react-native/ReactCommon/yoga/yoga/YGValue.h || true
 
       - name: Build unsigned app
