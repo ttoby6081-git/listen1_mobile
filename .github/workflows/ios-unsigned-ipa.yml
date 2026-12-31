@@ -134,6 +134,7 @@ jobs:
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             ENABLE_BITCODE=NO \
             GCC_WARN_STRICT_PROTOTYPES=NO \
+            WARNING_CFLAGS='$(inherited) -Wno-error=gnu-folding-constant -Wno-error=deprecated-declarations -Wno-error=deprecated-literal-operator' \
             build 2>&1 | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
